@@ -277,7 +277,13 @@ Re-tested on kernel `7.3.0-rc1` (CachyOS), NVIDIA `610.57.04`, `asusctl`
 - Under FurMark (Vulkan, 1080p, 13 s averages, barrel adapter) with the filter:
   Safe 84.9 W at a limit of 85 W, Gaming 94.6 W at 95 W. Gaming with the
   override disabled drew 99.1 W at 100 W. So below 100 W the filter does not
-  add power, it holds the profile's own limit; 120W was not measured on 620.
+  add power, it holds the profile's own limit.
+- 120W on 620 under the same load (CPU PPT 45/55/65 W, seconds 9 to 30):
+  106.2 W on average and 113.1 W at most at 2000 MHz, against 100.0 W at
+  1963 MHz with the override disabled. The GPU reached 88.6 C, above its 87 C
+  target, and the limit was already falling, so heat and not the filter keeps
+  it below 120 W. The July runs on 610 gave 103 to 109 W in the same period
+  and 97 to 104 W in their last 30 s.
 - One NVML query wakes a sleeping dGPU for 21 s. Queries every 2 s kept it
   awake for good; it slept about 6 s after they stopped (measured on AC). A
   running `nvidia-powerd` did not keep it awake.
