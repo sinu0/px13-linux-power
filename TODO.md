@@ -12,5 +12,5 @@
 - [x] asusctl fork: merge upstream `main`, build and install ROG Control Center
 - [ ] Update the `asusctl` package once a release has upstream cc3e8f33 and ecf82a1f (low priority: a running `nvidia-powerd` does not keep the dGPU awake)
 - [ ] Decide whether Gaming should allow 100 W: the working filter now holds it at its configured 95 W
-- [ ] Remove the pre-rename autostart entry `~/.config/autostart/rog-control-center.desktop`
+- [x] Remove the pre-rename autostart entry `~/.config/autostart/rog-control-center.desktop`
 - [ ] Find out what refused 4 of 8 suspends (`/sys/power/suspend_stats/fail`, errno -1, no device named); needs `journalctl -k -g 'PM:|NVRM: PM'` right after the next one
