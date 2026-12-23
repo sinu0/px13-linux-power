@@ -10,9 +10,10 @@ only the trend of its voltage shows whether it still discharges.
 
 WINDOW_S = 30.0
 MIN_WINDOW_S = 15.0
-# energy_now has whole-µWh steps, so a 30 s window reads in steps of about
-# 1.9 W; smaller losses cannot be told from noise.
-DRAIN_W = 2.0
+# The gauge moves in 1 mAh steps, about 16 mWh, which reads as 1.9 W over the
+# full window but as 3.8 W over the shortest one. A drain is therefore an
+# energy, more than one step, and not a power.
+DRAIN_WH = 0.017
 # A voltage falling faster than this means discharging: 15 mV in 30 s. Measured
 # discharges on the PX13 fell 2 to 10 mV/s, charging rose 0.7 to 14 mV/s.
 VOLTAGE_DRAIN_V_PER_S = 0.0005
@@ -46,7 +47,7 @@ class BatteryMonitor:
         else:
             change = self._change(1)
             self.net_power_w = None if change is None else change * 3600.0
-            self.draining = self.net_power_w is not None and self.net_power_w < -DRAIN_W
+            self.draining = change is not None and battery.energy_wh < self._samples[0][1] - DRAIN_WH
 
     def _change(self, index):
         """Change of a sample field per second over the window, if long enough."""

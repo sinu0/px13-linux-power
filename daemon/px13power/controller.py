@@ -45,6 +45,8 @@ RESCUE_DELAY_S = 60
 ASUSD_SETTLE_S = 2
 CLOCK_RESET_RETRY_S = 60
 SYNC_ATTEMPTS = 2
+# Created by the preloaded filter when nvidia-powerd asks for the NVPCF values.
+NVPCF_SEEN = "nvpcf-seen"
 IDLE_TIMEOUT_S = 30
 
 # Pending work, each level including the ones below it.
@@ -319,6 +321,7 @@ class Controller:
         # nvidia-powerd reads the firmware TGP/Dynamic Boost budget when it
         # starts; without a restart it can keep the previous ceiling.
         detail = "power ceiling did not update"
+        seen = self.nvpcf_file.with_name(NVPCF_SEEN)
         for attempt in range(SYNC_ATTEMPTS):
             # Let the GPU WMI transaction settle; reasserting TGP here starts a
             # new firmware negotiation and powerd observes the old limit.
@@ -333,11 +336,16 @@ class Controller:
                 self.hw.wmi.write_cpu_power(self._resolved().cpu)
             if not self._pause(1, generation):
                 return False
+            seen.unlink(missing_ok=True)
             ok, detail = self.hw.nvidia.restart_powerd()
             if not ok:
                 continue
             if not self._pause(2, generation):
                 return False
+            if not seen.exists():
+                detail = "the NVPCF filter was bypassed, probably by a new NVIDIA driver"
+                self.log.warning("nvidia-powerd synchronization attempt %d failed: %s", attempt + 1, detail)
+                continue
             try:
                 ceiling = self.hw.nvidia.ceiling_w()
             except NvidiaError:
@@ -702,7 +710,7 @@ class Controller:
 
     def state(self):
         telemetry = {
-            **self.hw.nvidia.telemetry(),
+            **self.hw.nvidia.telemetry(self.source == "battery"),
             "cpu_temperature_c": self.hw.cpu.temperature_c(),
             "cpu_frequency_mhz": self.hw.cpu.frequency_mhz(),
         }

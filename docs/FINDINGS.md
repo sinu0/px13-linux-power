@@ -259,3 +259,22 @@ Re-tested on kernel `7.3.0-rc1` (CachyOS), NVIDIA `610.57.04`, `asusctl`
   `current_now` is the RDO operating current only.
 - The gauge read 0 Wh while `capacity_level` still said `Low`; the battery
   watch now treats 0 Wh as critical so the rescue arms.
+
+## 2026-12 NVPCF filter on NVIDIA 615 and 620
+
+- On NVIDIA `620.73.04` the filter's journal line was missing. A trace of the
+  RM controls of `nvidia-powerd` showed command `0x13b` with 896 bytes of
+  parameters and the subfunction one field later than the filter expected.
+- `ctrl0000system.h` of the open kernel modules confirms it. 615.78.08 removed
+  the two `dcTsp*TimescaleLimitmA` fields before the enable flags (876 bytes);
+  620.73.04 also inserted `nvpcfFunc` before `subFunc` (896 bytes). 610.43.03
+  and 610.57.04 share the original layout (884 bytes). By these layouts the old
+  filter did nothing on 615 either; that was not observed directly.
+- `nvidia-powerd` 2.0 of driver 620 tries NVPCF DSM 3x first. The PX13 firmware
+  answers "not supported", so the 2x path the filter handles is still used.
+- With the layouts fixed, a test cTGP offset of +15 W on 620.73.04 raised the
+  enforced limit from 80 W to 95 W. Power under load was not measured again.
+- Gaming and Safe hide this failure, because both expect the 80 W default that
+  the firmware gives anyway. The filter therefore creates
+  `/run/px13-powerd/nvpcf-seen`, which the daemon checks after each restart of
+  `nvidia-powerd`.

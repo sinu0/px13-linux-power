@@ -1,0 +1,14 @@
+# TODO
+
+- [x] Fix the NVPCF filter for the structure layouts of NVIDIA 615 and 620
+- [ ] Install the fixed daemon and filter (`sudo ./install.sh`), then run `scripts/doctor.sh`
+- [ ] Measure GPU power under load in the 120W profile on NVIDIA 620
+- [ ] Check on battery, booted with RTD3 enabled, that the dGPU sleeps while the ROG Control Center window is open
+- [x] Measure the CPU cost of opening NVML for every state request (5 ms each, not worth changing)
+- [x] Check the HN7306WV kernel patch against 7.4-rc3 and correct its build steps
+- [x] asusctl fork: stop a second ROG Control Center from taking over the first one's bus name
+- [x] asusctl fork: read the dGPU at most once a minute on battery
+- [x] asusctl fork: keep a refused tuning request's message visible
+- [ ] asusctl fork: merge upstream `main` (it stops `nvidia-powerd` when booted or woken on battery), build and install
+- [ ] Remove the pre-rename autostart entry `~/.config/autostart/rog-control-center.desktop`
+- [ ] Find out what refused 4 of 8 suspends (`/sys/power/suspend_stats/fail`, errno -1, no device named); needs `journalctl -k -g 'PM:|NVRM: PM'` right after the next one

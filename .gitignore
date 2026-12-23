@@ -8,4 +8,5 @@
 /module/modules.order
 /module/.*.cmd
 /nvpcf-override/libnvpcf_override.so
+/nvpcf-override/test_layouts
 __pycache__/

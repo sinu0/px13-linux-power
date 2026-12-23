@@ -9,8 +9,10 @@ px13power.controller, which owns all policy.
 
 import json
 import logging
+import os
 import signal
 import sys
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -96,6 +98,14 @@ class Service(dbus.service.Object):
         pass
 
 
+def exit_on_thread_failure(args):
+    """A dead guard or worker leaves the limits unsupervised; systemd restarts the service."""
+    logging.getLogger("px13-powerd").critical(
+        "thread %s failed", args.thread.name, exc_info=(args.exc_type, args.exc_value, args.exc_traceback)
+    )
+    os._exit(1)
+
+
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     log = logging.getLogger("px13-powerd")
@@ -119,6 +129,7 @@ def main():
         platform_profile=hardware.platform_profile,
         sleep_system=hardware.sleep_system,
     )
+    threading.excepthook = exit_on_thread_failure
     controller = Controller(model, hw, log)
     Service(bus, controller)
     bus.add_signal_receiver(

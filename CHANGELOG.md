@@ -2,6 +2,19 @@
 
 ## 0.2.0 - unreleased
 
+- Fix the NVPCF filter on NVIDIA 615 and 620, which moved the fields it
+  changes: it did nothing there, so the GPU stayed at the firmware limit. The
+  layout now follows the size of the driver's structure, and the daemon and the
+  doctor report a filter that `nvidia-powerd` bypasses.
+- On battery, read the telemetry of an awake dGPU once a minute: an open ROG
+  Control Center window polled NVML every 2 s, which keeps the dGPU awake.
+- A single step of the battery gauge no longer counts as a drain in the first
+  half of the measuring window.
+- Exit when the guard or worker thread fails, so that systemd restarts the
+  daemon instead of leaving the limits unsupervised.
+- `install.sh`: a second run no longer fails halfway because `make clean all`
+  deleted the filter library, and a failed update no longer brings
+  `power-profiles-daemon` back.
 - Limits follow the platform profile, like G-Helper's modes: Fn+F5, ROG
   Control Center, `asusctl` and asusd's switching on AC and battery select
   them. Each mode lists the profiles it may use; the first whose requirements

@@ -252,6 +252,8 @@ there previously produced a false `nvidia-powerd synchronization failed:
 ceiling 45 W, expected 80 W` error. The dGPU is left runtime-suspended: the
 daemon does not call NVML while it sleeps, since any NVML client wakes it from
 D3cold for over 20 seconds, and the VBIOS limits are cached in the state file.
+While the dGPU is awake on battery, its telemetry is read once a minute, so an
+open ROG Control Center window does not keep it from falling asleep.
 
 To use quieter firmware settings on battery, let asusd switch to the quiet
 mode on battery; Safe itself only lowers the EPP to `power`.
@@ -273,16 +275,12 @@ sudo ./scripts/doctor.sh
   start (rather than apply a stale profile) if either check fails.
 - The doctor reports `amd_pstate` status, EPP, governor, platform profile, AC
   state and dGPU runtime state; review any `[FAIL]` lines.
-- After an NVIDIA driver update specifically, also check the `nvidia-powerd`
-  journal for confirmation that the NVPCF filter is still active:
-
-  ```bash
-  journalctl -u nvidia-powerd.service | grep 'PX13 NVPCF override'
-  ```
-
-  If that line is missing after a driver update, the filter may have failed
-  closed against a changed RM ioctl ABI; power then falls back to the
-  firmware-provided (non-120 W) limit until the filter is revalidated.
+- A new NVIDIA driver branch can move the fields the NVPCF filter changes (615
+  and 620 did). The filter then does nothing and power falls back to the
+  firmware-provided (non-120 W) limit. On external power the daemon reports
+  `the NVPCF filter was bypassed` and the doctor fails `NVPCF filter used by
+  nvidia-powerd`; the new layout has to be added to `nvpcf_layouts` in
+  `nvpcf-override/nvpcf_override.c`.
 
 ## Remove
 
@@ -298,8 +296,8 @@ Personal profiles in `/etc/px13-powerd` are kept.
 ## Design and limitations
 
 See [`docs/FINDINGS.md`](docs/FINDINGS.md) for measurements and the root cause.
-The NVPCF filter accepts only one exact NVIDIA RM ioctl and known protocol
-versions. A future NVIDIA update can change that ABI; in that case the filter
+The NVPCF filter accepts only one exact NVIDIA RM ioctl, the structure layouts
+of driver branches 610, 615 and 620, and known protocol versions. A future NVIDIA update can change that ABI; in that case the filter
 fails closed and power falls back to the firmware-provided limit. Run the
 doctor after NVIDIA driver updates.
 

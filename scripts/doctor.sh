@@ -43,6 +43,9 @@ check 'power-profiles-daemon inactive' sh -c \
     '! systemctl is-active --quiet power-profiles-daemon.service'
 check 'NVPCF preload installed' test -r \
     /usr/local/lib/px13-powerd/libnvpcf_override.so
+if [ "$ac_online" = 1 ]; then
+    check 'NVPCF filter used by nvidia-powerd' test -e /run/px13-powerd/nvpcf-seen
+fi
 check 'NVPCF config is root-owned' sh -c \
     "test \"$(stat -c '%U:%a' /run/px13-powerd/nvpcf-override.conf 2>/dev/null)\" = root:600"
 check 'amd_pstate active' sh -c \
@@ -51,6 +54,9 @@ check 'policy0 EPP available' test -r \
     /sys/devices/system/cpu/cpufreq/policy0/energy_performance_preference
 check 'NVIDIA runtime D3 enabled' sh -c \
     'grep -h "Runtime D3 status:" /proc/driver/nvidia/gpus/*/power 2>/dev/null | grep -q Enabled'
+if grep -q 'NVreg_DynamicPowerManagement=0x0*0\b' /proc/cmdline; then
+    printf '       (disabled by the kernel command line: the dGPU stays on, also on battery)\n'
+fi
 check 'CPU not pinned to minimum' sh -c '
     pstate=$(cat /sys/devices/system/cpu/amd_pstate/status 2>/dev/null || true)
     gov=$(cat /sys/devices/system/cpu/cpufreq/policy0/scaling_governor 2>/dev/null || true)

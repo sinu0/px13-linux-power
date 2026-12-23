@@ -10,6 +10,7 @@ STATE_DIR=/var/lib/px13-powerd
 LIB_DIR=/usr/local/lib/px13-powerd
 INSTALL_STATE="$STATE_DIR/install-state"
 SUCCESS=0
+PPD_CHANGED=0
 
 die()
 {
@@ -42,7 +43,8 @@ restore_ppd()
 
 rollback()
 {
-    [ "$SUCCESS" -eq 1 ] || restore_ppd
+    # A failed update must not bring PPD back next to an installed daemon.
+    [ "$SUCCESS" -eq 1 ] || [ "$PPD_CHANGED" -eq 0 ] || restore_ppd
 }
 trap rollback EXIT HUP INT TERM
 
@@ -100,7 +102,8 @@ for unit in auto-cpufreq.service lactd.service tlp.service; do
     fi
 done
 
-make -C "$ROOT/nvpcf-override" clean all
+# Not "clean all": make then deletes an existing library without rebuilding it.
+make -C "$ROOT/nvpcf-override" -B all
 
 install -d -m 0755 "$STATE_DIR" "/usr/src/px13-tgp-$MODULE_VERSION"
 if [ ! -f "$INSTALL_STATE" ]; then
@@ -110,7 +113,9 @@ if [ ! -f "$INSTALL_STATE" ]; then
     printf 'PPD_ENABLED=%s\nPPD_ACTIVE=%s\n' \
         "${ppd_enabled:-unknown}" "${ppd_active:-inactive}" >"$INSTALL_STATE"
 fi
-if unit_exists power-profiles-daemon.service; then
+if unit_exists power-profiles-daemon.service &&
+    [ "$(systemctl is-enabled power-profiles-daemon.service 2>/dev/null)" != masked ]; then
+    PPD_CHANGED=1
     systemctl disable --now power-profiles-daemon.service >/dev/null 2>&1 || true
     systemctl mask power-profiles-daemon.service >/dev/null
 fi

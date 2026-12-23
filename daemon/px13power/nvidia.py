@@ -16,6 +16,11 @@ from .hardware import HardwareError, read_text, run
 
 PCI_DEVICES = Path("/sys/bus/pci/devices")
 NVIDIA_VENDOR = "0x10de"
+# Every NVML query keeps an awake dGPU from suspending for tens of seconds. On
+# battery the queries are spaced out enough for it to fall asleep in between.
+TELEMETRY_INTERVAL_S = 1
+TELEMETRY_INTERVAL_BATTERY_S = 60
+NO_TELEMETRY = {"gpu_power_w": None, "gpu_temperature_c": None, "gpu_clock_mhz": None}
 
 
 class NvidiaError(HardwareError):
@@ -60,8 +65,8 @@ def write_nvpcf_override(path, policy):
 class Nvidia:
     def __init__(self):
         self._device = None
-        self._telemetry = {}
-        self._telemetry_time = 0.0
+        self._telemetry = NO_TELEMETRY
+        self._telemetry_time = None
 
     def _pci_device(self):
         if self._device is None:
@@ -122,28 +127,25 @@ class Nvidia:
         with self._gpu() as gpu:
             return pynvml.nvmlDeviceGetEnforcedPowerLimit(gpu) / 1000
 
-    def telemetry(self):
+    def telemetry(self, on_battery):
         now = time.monotonic()
-        if now - self._telemetry_time < 1.0:
-            return self._telemetry
         status = self.runtime_status()
-        power = temperature = clock = None
-        if status != "suspended":
+        interval = TELEMETRY_INTERVAL_BATTERY_S if on_battery else TELEMETRY_INTERVAL_S
+        if status == "suspended":
+            self._telemetry = NO_TELEMETRY
+        elif self._telemetry_time is None or now - self._telemetry_time >= interval:
+            self._telemetry = NO_TELEMETRY
             try:
                 with self._gpu() as gpu:
-                    power = pynvml.nvmlDeviceGetPowerUsage(gpu) / 1000
-                    temperature = pynvml.nvmlDeviceGetTemperature(gpu, pynvml.NVML_TEMPERATURE_GPU)
-                    clock = pynvml.nvmlDeviceGetClockInfo(gpu, pynvml.NVML_CLOCK_GRAPHICS)
+                    self._telemetry = {
+                        "gpu_power_w": pynvml.nvmlDeviceGetPowerUsage(gpu) / 1000,
+                        "gpu_temperature_c": pynvml.nvmlDeviceGetTemperature(gpu, pynvml.NVML_TEMPERATURE_GPU),
+                        "gpu_clock_mhz": pynvml.nvmlDeviceGetClockInfo(gpu, pynvml.NVML_CLOCK_GRAPHICS),
+                    }
             except NvidiaError:
                 pass
-        self._telemetry = {
-            "gpu_power_w": power,
-            "gpu_temperature_c": temperature,
-            "gpu_clock_mhz": clock,
-            "gpu_runtime_status": status,
-        }
-        self._telemetry_time = now
-        return self._telemetry
+            self._telemetry_time = now
+        return {**self._telemetry, "gpu_runtime_status": status}
 
     def set_offsets(self, core, memory):
         with self._gpu() as gpu:

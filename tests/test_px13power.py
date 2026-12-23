@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "daemon"))
@@ -19,7 +20,7 @@ from px13power import config, hardware  # noqa: E402
 from px13power.balance import BatteryBalance  # noqa: E402
 from px13power.battery import BatteryMonitor  # noqa: E402
 from px13power.controller import Controller, RequestError  # noqa: E402
-from px13power.nvidia import nvpcf_policy  # noqa: E402
+from px13power.nvidia import Nvidia, NvidiaError, nvpcf_policy  # noqa: E402
 from px13_notify import Notifier  # noqa: E402
 
 MODELS = ROOT / "daemon" / "models"
@@ -92,7 +93,9 @@ class Sysfs:
 
 
 class FakeNvidia:
-    def __init__(self, maximum=120):
+    def __init__(self, seen, maximum=120):
+        self.seen = seen  # created by the NVPCF filter in nvidia-powerd
+        self.filtered = True
         self.maximum = maximum
         self.sleeping = False
         self.restarts = 0
@@ -116,6 +119,8 @@ class FakeNvidia:
 
     def restart_powerd(self):
         self.restarts += 1
+        if self.filtered:
+            self.seen.touch()
         return True, ""
 
     def set_offsets(self, core, memory):
@@ -124,7 +129,7 @@ class FakeNvidia:
     def set_clock_limit(self, minimum, limit):
         self.clock_limit = limit
 
-    def telemetry(self):
+    def telemetry(self, on_battery):
         return {}
 
     def driver_bound(self):
@@ -177,7 +182,7 @@ class Fixture(unittest.TestCase):
             supplies=hardware.PowerSupplies(self.sysfs.supplies),
             cpu=FakeCpu(),
             wmi=hardware.Wmi(self.sysfs.wmi),
-            nvidia=FakeNvidia(self.vbios_max),
+            nvidia=FakeNvidia(self.tmp / "nvpcf-seen", self.vbios_max),
             lid_open=lambda: hardware.lid_open(self.sysfs.lids),
             platform_profile=lambda: hardware.platform_profile(self.sysfs.platform_profile),
             sleep_system=lambda: self.sleeps.append("suspend") or "suspend",
@@ -308,6 +313,27 @@ def reading(energy=50.0, voltage=15.8, full=False, critical=False):
     return hardware.BatteryReading(energy, voltage, full, critical)
 
 
+class TelemetryTest(unittest.TestCase):
+    def test_battery_queries_let_the_gpu_sleep(self):
+        nvidia = Nvidia()
+        with (
+            mock.patch.object(nvidia, "_gpu", side_effect=NvidiaError("test")) as query,
+            mock.patch.object(nvidia, "runtime_status", return_value="active") as status,
+            mock.patch("px13power.nvidia.time.monotonic") as clock,
+        ):
+            for second in range(120):
+                clock.return_value = float(second)
+                nvidia.telemetry(on_battery=True)
+            self.assertEqual(query.call_count, 2)
+            status.return_value = "suspended"
+            clock.return_value = 500.0
+            self.assertEqual(nvidia.telemetry(on_battery=True)["gpu_runtime_status"], "suspended")
+            self.assertEqual(query.call_count, 2)
+            status.return_value = "active"
+            nvidia.telemetry(on_battery=False)
+            self.assertEqual(query.call_count, 3)
+
+
 class MonitorTest(unittest.TestCase):
     def setUp(self):
         self.monitor = BatteryMonitor()
@@ -325,6 +351,11 @@ class MonitorTest(unittest.TestCase):
 
     def test_small_losses_are_noise(self):
         self.feed(30, energy=lambda t: 50.0 - t * 0.0003)  # about 1 W
+        self.assertFalse(self.monitor.draining)
+
+    def test_one_gauge_step_is_noise_in_a_short_window(self):
+        self.feed(16, energy=lambda t: 50.0 if t < 16 else 50.0 - 0.015939)
+        self.assertLess(self.monitor.net_power_w, -3.0)
         self.assertFalse(self.monitor.draining)
 
     def test_needs_a_long_enough_window(self):
@@ -445,6 +476,14 @@ class ModeTest(Fixture):
         self.controller.wait_idle()
         self.assertEqual(self.hw.nvidia.restarts, restarts + 1)
         self.assertEqual(self.controller.nvpcf["max_tgp_w"], 120)
+
+    def test_reports_a_bypassed_nvpcf_filter(self):
+        self.hw.nvidia.filtered = False
+        self.mode("performance")
+        self.assertIn("NVPCF filter was bypassed", self.controller.last_error)
+        self.hw.nvidia.filtered = True
+        self.mode("balanced")
+        self.assertEqual(self.controller.last_error, "")
 
     def test_interrupted_profile_change_is_completed(self):
         self.sysfs.set_mode("performance")

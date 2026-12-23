@@ -232,7 +232,8 @@ Boost. Sprawdzanie limitu z AC dawało wcześniej fałszywy błąd
 `nvidia-powerd synchronization failed: ceiling 45 W, expected 80 W`. dGPU
 celowo pozostaje uśpiony: daemon nie wywołuje NVML, gdy GPU śpi, bo każdy
 klient NVML budzi je z D3cold na ponad 20 sekund, a limity VBIOS-u są
-zapisane w pliku stanu.
+zapisane w pliku stanu. Gdy GPU nie śpi, na baterii telemetria jest czytana raz
+na minutę, więc otwarte okno ROG Control Center nie blokuje uśpienia.
 
 Safe na baterii obniża tylko EPP do `power`. Cichsze ustawienia firmware na
 baterii daje przełączanie przez asusd na tryb quiet na baterii.
@@ -252,17 +253,12 @@ usługi, a nie zapis przypadkowych wartości WMI. Doktor pokazuje też stan
 `amd_pstate`, EPP, governor, profil platformy, stan zasilacza i stan dGPU —
 sprawdź wszystkie linie `[FAIL]`.
 
-Po aktualizacji sterownika NVIDIA sprawdź dodatkowo w dzienniku
-`nvidia-powerd`, czy filtr NVPCF nadal działa:
-
-```bash
-journalctl -u nvidia-powerd.service | grep 'PX13 NVPCF override'
-```
-
-Brak tej linii po aktualizacji sterownika oznacza, że filtr mógł zablokować
-się bezpiecznie wobec zmienionego ABI ioctl RM; moc wraca wtedy do limitu
-narzuconego przez firmware (poniżej 120 W) do czasu ponownej weryfikacji
-filtra.
+Nowa gałąź sterownika NVIDIA może przesunąć pola, które zmienia filtr NVPCF
+(tak zrobiły 615 i 620). Filtr nic wtedy nie robi, a moc wraca do limitu
+narzuconego przez firmware (poniżej 120 W). Na zasilaniu zewnętrznym daemon
+zgłasza `the NVPCF filter was bypassed`, a doktor pokazuje `[FAIL] NVPCF filter
+used by nvidia-powerd`. Nowy układ trzeba dopisać do `nvpcf_layouts` w
+`nvpcf-override/nvpcf_override.c`.
 
 ## Odinstalowanie
 
