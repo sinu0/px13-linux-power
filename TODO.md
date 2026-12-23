@@ -3,7 +3,7 @@
 - [x] Fix the NVPCF filter for the structure layouts of NVIDIA 615 and 620
 - [x] Install the fixed daemon and filter (`sudo ./install.sh`), then run `scripts/doctor.sh`
 - [ ] Measure GPU power under load in the 120W profile on NVIDIA 620
-- [ ] Check on battery, booted with RTD3 enabled, that the dGPU sleeps while the ROG Control Center window is open
+- [x] Check on battery, booted with RTD3 enabled, that the dGPU sleeps while the ROG Control Center window is open (asleep 173 of 179 s)
 - [x] Measure the CPU cost of opening NVML for every state request (5 ms each, not worth changing)
 - [x] Check the HN7306WV kernel patch against 7.4-rc3 and correct its build steps
 - [x] asusctl fork: stop a second ROG Control Center from taking over the first one's bus name
