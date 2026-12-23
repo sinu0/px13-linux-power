@@ -5,25 +5,25 @@
 # and restart px13-powerd to enable it.
 #
 # In the performance mode the 120W profile is used once the cooling is
-# confirmed, otherwise Gaming; without the adapter or with the lid closed the
-# mode falls back to Safe. 120W is skipped when the installed VBIOS reports
+# confirmed, otherwise Gaming; with the lid closed the mode falls back to Safe.
+# USB-C is allowed: a 100 W PD charger cannot supply Gaming and the battery
+# drains (about 40 W in tests); the battery monitor warns and the choice is
+# the user's. 120W is skipped when the installed VBIOS reports
 # less than 120 W.
 
 [modes]
 performance = ["120W", "Gaming"]
 
-# Manual tuning only on the barrel adapter, with the lid open and after
+# Manual tuning only on external power, with the lid open and after
 # confirming that the cooling is unobstructed.
 [tuning]
-requires = ["adapter", "lid_open", "cooling_confirmation"]
+requires = ["ac", "lid_open", "cooling_confirmation"]
 
-# A 100 W USB-C PD charger cannot supply Gaming: the battery drained by about
-# 40 W in tests.
 [profiles.Gaming]
-requires = ["adapter", "lid_open"]
+requires = ["ac", "lid_open"]
 
 [profiles."120W"]
-requires = ["adapter", "lid_open", "cooling_confirmation"]
+requires = ["ac", "lid_open", "cooling_confirmation"]
 # Keep the firmware in Performance so its fan curve remains active. GPU TGP,
 # Dynamic Boost and PPT are independent WMI controls.
 platform_mode = 1

@@ -227,7 +227,7 @@ class ConfigTest(unittest.TestCase):
     def test_example_overlay_adds_personal_policy(self):
         model = load_model(EXAMPLE)
         self.assertEqual(model.modes["performance"], ("120W", "Gaming"))
-        self.assertEqual(model.profiles["Gaming"].requires, {"adapter", "lid_open"})
+        self.assertEqual(model.profiles["Gaming"].requires, {"ac", "lid_open"})
         self.assertEqual(model.profiles["Gaming"].gpu_tgp_offset, 25)
         self.assertTrue(model.requires_cooling_confirmation)
 
@@ -621,12 +621,9 @@ class TuningTest(Fixture):
 class PersonalPolicyTest(Fixture):
     overlays = (EXAMPLE,)
 
-    def test_adapter_and_lid(self):
+    def test_usb_c_and_lid(self):
         self.sysfs.set_source("usb-c")
-        self.assertEqual(self.mode("performance"), "Safe")
-        self.sysfs.set_source("adapter")
-        self.tick()
-        self.assertEqual(self.controller.profile, "Gaming")
+        self.assertEqual(self.mode("performance"), "Gaming")
         self.sysfs.set_lid(False)
         self.tick()
         self.assertEqual(self.controller.profile, "Safe")

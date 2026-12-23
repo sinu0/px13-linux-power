@@ -140,8 +140,9 @@ restarts.
 
 [`examples/profiles.d/120w.toml`](examples/profiles.d/120w.toml) is a
 complete example: the performance mode uses a 120 W profile once the cooling
-is confirmed and Gaming otherwise, both only on the barrel adapter with the
-lid open, and manual tuning needs the same. The 120 W profile is skipped when
+is confirmed and Gaming otherwise, both on any external power (USB-C
+included, even if the battery drains) with the lid open, and manual tuning
+needs the same. The 120 W profile is skipped when
 the installed VBIOS reports less than 120 W.
 
 ```bash
