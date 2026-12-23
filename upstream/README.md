@@ -18,13 +18,15 @@ that list AC data only.
 outside the kernel tree and swapped in. On AC power:
 
 ```bash
-# sources of the running kernel; for CachyOS use its tag, e.g.
-# https://raw.githubusercontent.com/CachyOS/linux/cachyos-7.2.9-2/drivers/platform/x86/
-mkdir armoury && cd armoury
+# tag of the running kernel: v7.4-rc3 for 7.4.0-rc3-2-cachyos-rc, v7.3.5 for 7.3.5-2-cachyos
+tag=v7.4-rc3
+patch=$PWD/0001-platform-x86-asus-armoury-add-support-for-HN7306WV.patch
+mkdir /tmp/armoury && cd /tmp/armoury
+# firmware_attributes_class.h exists only up to 7.3; a 404 for it is fine on 7.4
 for f in asus-armoury.c asus-armoury.h firmware_attributes_class.h; do
-    curl -fsSL -o "$f" "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/drivers/platform/x86/$f?h=v$(uname -r | cut -d- -f1)"
+    curl -fsSL -o "$f" "https://git.kernel.org/pub/scm/linux/kernel/git/stable/linux.git/plain/drivers/platform/x86/$f?h=$tag"
 done
-# apply the hunk from the patch to asus-armoury.h, then:
+patch asus-armoury.h "$patch"
 echo 'obj-m += asus-armoury.o' > Kbuild
 make -C /lib/modules/$(uname -r)/build M=$PWD LLVM=1 modules
 
@@ -37,6 +39,9 @@ sudo systemctl start asusd
 
 The driver writes to the firmware only when an attribute is written, so
 loading it and reading the ranges changes nothing.
+
+The patch was written against 7.3. It also applies to 7.4-rc3 (with an offset)
+and builds there; loading that build has not been tested.
 
 ## Sending
 
