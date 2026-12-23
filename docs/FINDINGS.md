@@ -273,7 +273,14 @@ Re-tested on kernel `7.3.0-rc1` (CachyOS), NVIDIA `610.57.04`, `asusctl`
 - `nvidia-powerd` 2.0 of driver 620 tries NVPCF DSM 3x first. The PX13 firmware
   answers "not supported", so the 2x path the filter handles is still used.
 - With the layouts fixed, a test cTGP offset of +15 W on 620.73.04 raised the
-  enforced limit from 80 W to 95 W. Power under load was not measured again.
+  enforced limit from 80 W to 95 W.
+- Under FurMark (Vulkan, 1080p, 13 s averages, barrel adapter) with the filter:
+  Safe 84.9 W at a limit of 85 W, Gaming 94.6 W at 95 W. Gaming with the
+  override disabled drew 99.1 W at 100 W. So below 100 W the filter does not
+  add power, it holds the profile's own limit; 120W was not measured on 620.
+- One NVML query wakes a sleeping dGPU for 21 s. Queries every 2 s kept it
+  awake for good; it slept about 6 s after they stopped (measured on AC). A
+  running `nvidia-powerd` did not keep it awake.
 - Gaming and Safe hide this failure, because both expect the 80 W default that
   the firmware gives anyway. The filter therefore creates
   `/run/px13-powerd/nvpcf-seen`, which the daemon checks after each restart of

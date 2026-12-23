@@ -16,8 +16,9 @@ from .hardware import HardwareError, read_text, run
 
 PCI_DEVICES = Path("/sys/bus/pci/devices")
 NVIDIA_VENDOR = "0x10de"
-# Every NVML query keeps an awake dGPU from suspending for tens of seconds. On
-# battery the queries are spaced out enough for it to fall asleep in between.
+# A query delays the sleep of an awake dGPU by about 6 s and one that wakes it
+# costs 21 s awake, so polling every 2 s never lets it sleep. On battery the
+# queries are spaced out enough for it to fall asleep in between.
 TELEMETRY_INTERVAL_S = 1
 TELEMETRY_INTERVAL_BATTERY_S = 60
 NO_TELEMETRY = {"gpu_power_w": None, "gpu_temperature_c": None, "gpu_clock_mhz": None}
@@ -50,16 +51,19 @@ def nvpcf_policy(default_limit, max_limit, base_tgp, profile):
 
 
 def write_nvpcf_override(path, policy):
-    path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
-    temporary.write_text(
-        "enabled=1\n"
-        f"ctgp_offset_mw={policy['ctgp_offset_w'] * 1000}\n"
-        f"max_output_offset_mw={policy['dynamic_boost_w'] * 1000}\n",
-        encoding="ascii",
-    )
-    temporary.chmod(0o600)
-    temporary.replace(path)
+    try:
+        path.parent.mkdir(mode=0o755, parents=True, exist_ok=True)
+        temporary.write_text(
+            "enabled=1\n"
+            f"ctgp_offset_mw={policy['ctgp_offset_w'] * 1000}\n"
+            f"max_output_offset_mw={policy['dynamic_boost_w'] * 1000}\n",
+            encoding="ascii",
+        )
+        temporary.chmod(0o600)
+        temporary.replace(path)
+    except OSError as error:
+        raise HardwareError(f"NVPCF override write failed: {error}") from error
 
 
 class Nvidia:

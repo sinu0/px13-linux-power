@@ -485,6 +485,11 @@ class ModeTest(Fixture):
         self.mode("balanced")
         self.assertEqual(self.controller.last_error, "")
 
+    def test_reports_an_unwritable_nvpcf_override(self):
+        self.controller.nvpcf_file = Path("/dev/null/nvpcf-override.conf")
+        self.mode("performance")
+        self.assertIn("NVPCF override write failed", self.controller.last_error)
+
     def test_interrupted_profile_change_is_completed(self):
         self.sysfs.set_mode("performance")
         self.controller.evaluate()  # Gaming is chosen, the work waits for asusd

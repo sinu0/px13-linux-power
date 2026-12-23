@@ -3,13 +3,15 @@
 ## 0.2.0 - unreleased
 
 - Fix the NVPCF filter on NVIDIA 615 and 620, which moved the fields it
-  changes: it did nothing there, so the GPU stayed at the firmware limit. The
+  changes: it did nothing there, so the firmware limit applied instead of the
+  profile's (90 W instead of 85 W in Safe, 100 W instead of 95 W in Gaming). The
   layout now follows the size of the driver's structure, and the daemon and the
   doctor report a filter that `nvidia-powerd` bypasses.
 - On battery, read the telemetry of an awake dGPU once a minute: an open ROG
   Control Center window polled NVML every 2 s, which keeps the dGPU awake.
 - A single step of the battery gauge no longer counts as a drain in the first
   half of the measuring window.
+- `doctor.sh` no longer fails on battery because asusd stopped `nvidia-powerd`.
 - Exit when the guard or worker thread fails, so that systemd restarts the
   daemon instead of leaving the limits unsupervised.
 - `install.sh`: a second run no longer fails halfway because `make clean all`

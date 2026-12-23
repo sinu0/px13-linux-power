@@ -41,18 +41,18 @@ struct nvos54_parameters {
  * unknown size is left alone.
  */
 struct nvpcf_layout {
-    uint32_t params_size;
-    uint8_t subfunc;
-    uint8_t ctgp_offset_mw;
-    uint8_t max_output_offset_mw;
-    uint8_t enable_for_ac;
-    uint8_t version;
+	uint32_t params_size;
+	uint8_t subfunc;
+	uint8_t ctgp_offset_mw;
+	uint8_t max_output_offset_mw;
+	uint8_t enable_for_ac;
+	uint8_t version;
 };
 
 static const struct nvpcf_layout nvpcf_layouts[] = {
-    { 884, 16, 20, 28, 72, 74 }, /* 610 */
-    { 876, 16, 20, 28, 64, 66 }, /* 615 */
-    { 896, 20, 24, 32, 68, 70 }, /* 620 */
+	{ 884, 16, 20, 28, 72, 74 }, /* 610 */
+	{ 876, 16, 20, 28, 64, 66 }, /* 615 */
+	{ 896, 20, 24, 32, 68, 70 }, /* 620 */
 };
 
 struct override_config {
@@ -132,82 +132,82 @@ static bool is_px13_board(void)
 
 /* Returns the layout of a dynamic-parameters response, or NULL for others. */
 static const struct nvpcf_layout *dynamic_layout(const uint8_t *params,
-                         uint32_t params_size)
+						 uint32_t params_size)
 {
-    for (size_t i = 0; i < sizeof(nvpcf_layouts) / sizeof(*nvpcf_layouts); i++) {
-        const struct nvpcf_layout *layout = &nvpcf_layouts[i];
-        uint32_t subfunc;
+	for (size_t i = 0; i < sizeof(nvpcf_layouts) / sizeof(*nvpcf_layouts); i++) {
+		const struct nvpcf_layout *layout = &nvpcf_layouts[i];
+		uint32_t subfunc;
 
-        if (layout->params_size != params_size)
-            continue;
-        memcpy(&subfunc, params + layout->subfunc, sizeof(subfunc));
-        return subfunc == NVPCF_GET_DYNAMIC_2X &&
-            params[layout->version] >= 0x20 &&
-            params[layout->version] <= 0x25 ? layout : NULL;
-    }
-    return NULL;
+		if (layout->params_size != params_size)
+			continue;
+		memcpy(&subfunc, params + layout->subfunc, sizeof(subfunc));
+		return subfunc == NVPCF_GET_DYNAMIC_2X &&
+			params[layout->version] >= 0x20 &&
+			params[layout->version] <= 0x25 ? layout : NULL;
+	}
+	return NULL;
 }
 
 static bool config_valid(const struct override_config *config)
 {
-    return config->enabled == 1 &&
-        config->ctgp_offset_mw >= 0 && config->ctgp_offset_mw <= 40000 &&
-        config->max_output_offset_mw >= 0 &&
-        config->max_output_offset_mw <= 40000 &&
-        config->ctgp_offset_mw + config->max_output_offset_mw <= 40000;
+	return config->enabled == 1 &&
+		config->ctgp_offset_mw >= 0 && config->ctgp_offset_mw <= 40000 &&
+		config->max_output_offset_mw >= 0 &&
+		config->max_output_offset_mw <= 40000 &&
+		config->ctgp_offset_mw + config->max_output_offset_mw <= 40000;
 }
 
 static int32_t exchange(uint8_t *field, int32_t value)
 {
-    int32_t old;
+	int32_t old;
 
-    memcpy(&old, field, sizeof(old));
-    memcpy(field, &value, sizeof(value));
-    return old;
+	memcpy(&old, field, sizeof(old));
+	memcpy(field, &value, sizeof(value));
+	return old;
 }
 
 static void override_nvpcf(unsigned long request, void *argument)
 {
-    static bool logged;
-    struct nvos54_parameters *control = argument;
-    const struct nvpcf_layout *layout;
-    struct override_config config;
-    uint8_t *params;
-    int32_t old_ctgp;
-    int32_t old_max;
-    int seen;
+	static bool logged;
+	struct nvos54_parameters *control = argument;
+	const struct nvpcf_layout *layout;
+	struct override_config config;
+	uint8_t *params;
+	int32_t old_ctgp;
+	int32_t old_max;
+	int seen;
 
-    if (request != NVIDIA_RM_CONTROL_REQUEST || !is_px13_board() || !control ||
-        control->command !=
-            NV0000_CTRL_CMD_SYSTEM_NVPCF_GET_POWER_MODE_INFO ||
-        control->status != 0 || !control->params)
-        return;
+	if (request != NVIDIA_RM_CONTROL_REQUEST || !is_px13_board() || !control ||
+		control->command !=
+			NV0000_CTRL_CMD_SYSTEM_NVPCF_GET_POWER_MODE_INFO ||
+		control->status != 0 || !control->params)
+		return;
 
-    params = (uint8_t *)(uintptr_t)control->params;
-    layout = dynamic_layout(params, control->params_size);
-    if (!layout)
-        return;
+	params = (uint8_t *)(uintptr_t)control->params;
+	layout = dynamic_layout(params, control->params_size);
+	if (!layout)
+		return;
 
-    seen = open(SEEN_PATH, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
-    if (seen >= 0)
-        close(seen);
+	seen = open(SEEN_PATH, O_WRONLY | O_CREAT | O_CLOEXEC, 0644);
+	if (seen >= 0)
+		close(seen);
 
-    if (!params[layout->enable_for_ac] || !read_config(&config) ||
-        !config_valid(&config))
-        return;
+	if (!params[layout->enable_for_ac] || !read_config(&config) ||
+		!config_valid(&config))
+		return;
 
-    old_ctgp = exchange(params + layout->ctgp_offset_mw,
-                config.ctgp_offset_mw);
-    old_max = exchange(params + layout->max_output_offset_mw,
-               config.max_output_offset_mw);
+	old_ctgp = exchange(params + layout->ctgp_offset_mw,
+				config.ctgp_offset_mw);
+	old_max = exchange(params + layout->max_output_offset_mw,
+			   config.max_output_offset_mw);
 
-    if (!logged) {
-        dprintf(STDERR_FILENO,
-            "PX13 NVPCF override: cTGP %d->%d mW, DB max %d->%d mW\n",
-            old_ctgp, config.ctgp_offset_mw, old_max,
-            config.max_output_offset_mw);
-        logged = true;
-    }
+	if (!logged) {
+		dprintf(STDERR_FILENO,
+			"PX13 NVPCF override: cTGP %d->%d mW, DB max %d->%d mW\n",
+			old_ctgp, config.ctgp_offset_mw, old_max,
+			config.max_output_offset_mw);
+		logged = true;
+	}
 }
 
 int ioctl(int fd, unsigned long request, ...)

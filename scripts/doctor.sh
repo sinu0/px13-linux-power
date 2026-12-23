@@ -36,14 +36,15 @@ check 'DKMS installed for running kernel' sh -c \
     "dkms status -m px13-tgp -v 5.0 -k '$(uname -r)' 2>/dev/null | grep -q installed"
 check 'asusd active' systemctl is-active --quiet asusd.service
 check 'px13-powerd active' systemctl is-active --quiet px13-powerd.service
-check 'nvidia-powerd active' systemctl is-active --quiet nvidia-powerd.service
 check 'asusd platform_profile_linked_epp off' sh -c \
     "busctl get-property xyz.ljones.Asusd /xyz/ljones xyz.ljones.Platform PlatformProfileLinkedEpp | grep -q false"
 check 'power-profiles-daemon inactive' sh -c \
     '! systemctl is-active --quiet power-profiles-daemon.service'
 check 'NVPCF preload installed' test -r \
     /usr/local/lib/px13-powerd/libnvpcf_override.so
+# On battery asusd may stop nvidia-powerd, which has nothing to do there.
 if [ "$ac_online" = 1 ]; then
+    check 'nvidia-powerd active' systemctl is-active --quiet nvidia-powerd.service
     check 'NVPCF filter used by nvidia-powerd' test -e /run/px13-powerd/nvpcf-seen
 fi
 check 'NVPCF config is root-owned' sh -c \
