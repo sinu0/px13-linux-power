@@ -281,8 +281,12 @@ Re-tested on kernel `7.3.0-rc1` (CachyOS), NVIDIA `610.57.04`, `asusctl`
 - 120W on 620 under the same load (CPU PPT 45/55/65 W, seconds 9 to 30):
   106.2 W on average and 113.1 W at most at 2000 MHz, against 100.0 W at
   1963 MHz with the override disabled. The GPU reached 88.6 C, above its 87 C
-  target, and the limit was already falling, so heat and not the filter keeps
-  it below 120 W. The July runs on 610 gave 103 to 109 W in the same period
+  target, and the limit was already falling.
+- With CPU PPT 12/18/24 W the same load held 113 W: 113.2 W over 90 s with a
+  fan curve that starts at 45 C, 112.9 W over the first 56 s with one that
+  stays below 20 % up to 68 C. Both reach full fan speed under load, so the
+  CPU limit matters here and the curve does not. A compiler started during
+  the second run took the GPU down to 90 W. One run each. The July runs on 610 gave 103 to 109 W in the same period
   and 97 to 104 W in their last 30 s.
 - One NVML query wakes a sleeping dGPU for 21 s. Queries every 2 s kept it
   awake for good; it slept about 6 s after they stopped (measured on AC). A
